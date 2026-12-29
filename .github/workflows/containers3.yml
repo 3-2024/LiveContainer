@@ -8,7 +8,7 @@ jobs:
     steps:
       - name: Make containers
         run: |
-          curl -fsSL -o base.ipa https://github.com/LiveContainer/LiveContainer/releases/latest/download/LiveContainer.ipa
+          curl -fsSL -o base.ipa https://github.com/LiveContainer/LiveContainer/releases/download/nightly/LiveContainer.ipa
           cat > make.py <<'PY'
           import os, plistlib, zipfile
           OLD = "com.kdt.livecontainer"
