@@ -1,0 +1,39 @@
+name: My containers3
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NAMES: SocialContainer
+    steps:
+      - name: Make containers
+        run: |
+          curl -fsSL -o base.ipa https://github.com/LiveContainer/LiveContainer/releases/latest/download/LiveContainer.ipa
+          cat > make.py <<'PY'
+          import os, plistlib, zipfile
+          OLD = "com.kdt.livecontainer"
+          os.makedirs("out", exist_ok=True)
+          for name in os.environ["NAMES"].split():
+              link = name.lower()
+              new = f"com.{link}.app"
+              with zipfile.ZipFile("base.ipa") as src, zipfile.ZipFile(f"out/{name}.ipa", "w", zipfile.ZIP_DEFLATED) as dst:
+                  for item in src.infolist():
+                      data = src.read(item)
+                      parts = item.filename.split("/")
+                      main = len(parts) == 3 and parts[2] == "Info.plist"
+                      ext = len(parts) == 5 and parts[2] == "PlugIns" and parts[4] == "Info.plist"
+                      if main or ext:
+                          info = plistlib.loads(data)
+                          info["CFBundleIdentifier"] = info["CFBundleIdentifier"].replace(OLD, new, 1)
+                          if main:
+                              info["CFBundleDisplayName"] = info["CFBundleName"] = name
+                              info["CFBundleURLTypes"][0]["CFBundleURLSchemes"].append(link)
+                          data = plistlib.dumps(info, fmt=plistlib.FMT_BINARY)
+                      dst.writestr(item, data)
+              print(name, new, link + "://")
+          PY
+          python3 make.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: containers
+          path: out/*.ipa
