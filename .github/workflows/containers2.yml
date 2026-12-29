@@ -1,0 +1,42 @@
+name: My containers2
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        name:
+          - GameContainer
+          - SocialContainer
+    env:
+      NAME: ${{ matrix.name }}
+    steps:
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Set name, ID and link
+        run: |
+          LINK=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
+          grep -rlE '"livecontainer"|livecontainer://|<string>livecontainer</string>' --include='*.swift' --include='*.m' --include='*.plist' . | while read -r f; do
+            sed -i '' -e "s|\"livecontainer\"|\"$LINK\"|g" -e "s|livecontainer://|$LINK://|g" -e "s|<string>livecontainer</string>|<string>$LINK</string>|g" "$f"
+          done
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $NAME" LiveContainer/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName $NAME" LiveContainer/Info.plist
+          sed -i '' "s|= com.kdt.livecontainer|= com.$LINK.app|" xcconfigs/Global.xcconfig
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild archive -archivePath archive -scheme LiveContainer -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release | xcpretty
+      - name: Package
+        run: |
+          mv archive.xcarchive/Products/Applications Payload
+          rm -rf Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework
+          zip -qr "$NAME.ipa" Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}.ipa
